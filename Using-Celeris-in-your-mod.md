@@ -15,7 +15,7 @@ repositories {
 
 dependencies {
     // One artifact per Minecraft build: celeris-1.21.1, celeris-1.21.10, celeris-1.21.11 or celeris-26.1
-    implementation("net.bichal.mods:celeris-1.21.1:0.3.1.1")
+    implementation("net.bichal.mods:celeris-1.21.1:0.3.2")
 }
 ```
 
@@ -23,7 +23,7 @@ For Fabric with Fabric Loom, use the `-fabric` artifact:
 
 ```kotlin
 dependencies {
-    modImplementation("net.bichal.mods:celeris-1.21.1-fabric:0.3.1.1")
+    modImplementation("net.bichal.mods:celeris-1.21.1-fabric:0.3.2")
 }
 ```
 
@@ -35,14 +35,16 @@ For NeoForge, add this to `neoforge.mods.toml`. Replace `yourmod` with your own 
 [[dependencies.yourmod]]
 modId = "celeris"
 type = "required"
-versionRange = "[0.3.1.1,)"
+versionRange = "[0.3.2,)"
 ordering = "AFTER"
 side = "BOTH"
 ```
 
-For Fabric, add `"celeris": ">=0.3.1.1"` to the `depends` section of `fabric.mod.json`.
+For Fabric, add `"celeris": ">=0.3.2"` to the `depends` section of `fabric.mod.json`.
 
-Use the oldest Celeris version your mod was tested with. 0.3.1.1 is the current one.
+Use the oldest Celeris version your mod was tested with. 0.3.2 is the current one, and the first whose native parts
+load (0.3.1.1 always fell back to FFM or Java code), so ask for at least 0.3.2 if your mod calls
+`CelerisPhysics.allowNative`.
 
 ## 3. Know the main packages
 
@@ -61,6 +63,16 @@ Use the oldest Celeris version your mod was tested with. 0.3.1.1 is the current 
 | `physics` | Batch physics for many bodies, with a native C++ kernel or a Java kernel. |
 
 Most parts are used from one thread, normally the server or game thread. The examples say which thread each call belongs on.
+
+## Choosing the physics engine
+
+Batch physics runs on the pure-Java kernel unless you ask for the native one. The native kernel (JNI, or FFM where JNI cannot load) steps bodies 1.5 to 2 times faster than the Java kernel, but it only pays off when your own work leaves room for it, so it is a choice for your mod, not for Celeris. To make it, call this from your mod's initialiser, before the first batch is created:
+
+```java
+CelerisPhysics.allowNative("yourmodid");
+```
+
+It is a request, not a command. Celeris still falls back to the Java kernel if the native library cannot load, and a player or server owner can force the Java kernel with `-Dceleris.physics.engine=java`. The engine is chosen once per JVM, when the first batch is created, so a request made after that is logged and has no effect. Every mod that calls `allowNative` shares the one engine. To turn native on for all mods during a test, start with `-Dceleris.physics.engine=auto`. See [JVM flags](JVM-flags).
 
 ## Options chosen at startup
 
